@@ -137,10 +137,13 @@ fn focus_main_on_ui_thread(app: &AppHandle) {
 /// The main window was just shown or brought forward, possibly without a
 /// focus event (one created already focused gets none): a tray flash has
 /// been seen, and on Windows the new taskbar button needs the unread overlay
-/// (the repaint also puts the number back on the tray icon).
+/// (the repaint also puts the number back on the tray icon) and a WebView
+/// hidden with its window has to be shown again.
 fn main_window_shown(app: &AppHandle) {
     crate::tray::stop_flashing(app);
     crate::badge::reapply(app);
+    #[cfg(target_os = "windows")]
+    crate::webview_visibility::sync(app, MAIN_WINDOW);
 }
 
 /// Traffic light inset for the 40px title bar. wry treats `y` as the height of
@@ -579,6 +582,8 @@ pub(crate) fn refresh_activity(app: &AppHandle) {
     if let Some(state) = app.try_state::<crate::state::DesktopState>() {
         state.set_activity(app_activity(app, MAIN_WINDOW, None));
     }
+    #[cfg(target_os = "windows")]
+    crate::webview_visibility::sync_all(app);
 }
 
 pub(crate) fn any_active(activities: impl IntoIterator<Item = Activity>) -> Activity {
@@ -612,6 +617,11 @@ pub(crate) fn watch_state(window: &WebviewWindow) {
         let focused = match event {
             WindowEvent::Focused(focused) => Some(*focused),
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => None,
+            #[cfg(target_os = "windows")]
+            WindowEvent::Destroyed => {
+                crate::webview_visibility::forget(&app, &label);
+                return;
+            }
             _ => return,
         };
         let Some(window) = app.get_webview_window(&label) else {
@@ -622,6 +632,9 @@ pub(crate) fn watch_state(window: &WebviewWindow) {
         if let Some(state) = app.try_state::<crate::state::DesktopState>() {
             state.set_activity(app_activity(&app, &label, focused));
         }
+        // WebView2 does not see its window leave the screen on its own.
+        #[cfg(target_os = "windows")]
+        crate::webview_visibility::sync(&app, &label);
         // The main window in front: a tray flash has been seen, and on
         // Windows a taskbar button that came back needs its overlay again.
         if label == MAIN_WINDOW && focused == Some(true) {

@@ -47,6 +47,9 @@ mod unread_icons;
 mod updater;
 mod verification_codes;
 mod webview_runtime;
+// Only WebView2 needs telling that its window is off screen; tests run everywhere.
+#[cfg(any(target_os = "windows", test))]
+mod webview_visibility;
 mod window_access;
 mod window_chrome;
 
@@ -375,6 +378,8 @@ fn main() {
             app.manage(tray::TrayState::default());
             app.manage(updater::UpdaterState::default());
             app.manage(autostart::AutostartState::new(app.handle()));
+            #[cfg(target_os = "windows")]
+            app.manage(webview_visibility::WebviewVisibility::default());
             #[cfg(windows)]
             default_mail::repair_stale_registration_in_background();
             #[cfg(target_os = "linux")]

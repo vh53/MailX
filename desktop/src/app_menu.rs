@@ -105,6 +105,9 @@ fn focus(app: &AppHandle, label: &str) -> tauri::Result<()> {
     app.show()?;
     window.unminimize()?;
     window.show()?;
+    // Showing a hidden window emits no resize, and focus may be refused.
+    #[cfg(target_os = "windows")]
+    crate::webview_visibility::sync(app, label);
     window.set_focus()
 }
 

@@ -90,6 +90,7 @@ default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
 
 [lints.rust]
-# Keep unsafe code local to reviewed native API boundaries: macOS EventKit
-# and the macOS / Windows trackpad observers.
+# Keep unsafe code local to reviewed native API boundaries: macOS EventKit,
+# the macOS / Windows trackpad observers, the WebView2 runtime inspection and
+# the WebView2 visibility switch.
 unsafe_code = "deny"
